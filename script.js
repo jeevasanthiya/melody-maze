@@ -202,6 +202,16 @@ const gameState = {
   hazardPulse: null, // { x, y, timer }
   hazards: [],
   invulnTimer: 0,
+  symphonyCore: {
+    active: false,
+    round: 0,
+    mistakesLeft: 3,
+    rounds: [
+      { note: "D5", freq: 587.33, wave: "sawtooth" },
+      { note: "F5", freq: 698.46, wave: "sawtooth" },
+      { note: "A5", freq: 880.0, wave: "sawtooth" },
+    ],
+  },
   feedback: null, // { text, color, timer }
   victory: null, // { timer, bursts }
   branches: [],
@@ -476,6 +486,9 @@ function resetGame() {
   gameState.newlyUnlockedLevel = null;
   gameState.invulnTimer = 0;
   gameState.hazards = [];
+  gameState.symphonyCore.active = false;
+  gameState.symphonyCore.round = 0;
+  gameState.symphonyCore.mistakesLeft = 3;
   gameState.feedback = null;
   gameState.victory = null;
   gameState.player.x = CONFIG.WIDTH / 2;
@@ -791,8 +804,30 @@ function triggerVictory() {
 }
 
 /**
- * Validate player entry into any branching path portal.
+ * Setup 4-way Symphony Core branches for the current finale round.
  */
+function setupSymphonyCoreBranches() {
+  const core = gameState.symphonyCore;
+  const target = core.rounds[core.round];
+  const dirs = ["up", "right", "down", "left"];
+  const targetDir = dirs[core.round % dirs.length];
+  const decoys = ["C#5", "G#4", "Eb5", "Bb4"];
+
+  gameState.branches = dirs.map((dir, idx) => {
+    const pos = BRANCH_ANCHORS[dir];
+    const isCorrect = dir === targetDir;
+    return {
+      dir,
+      x: pos.x,
+      y: pos.y,
+      radius: 28,
+      isCorrect,
+      noteLabel: isCorrect ? target.note : decoys[idx % decoys.length],
+    };
+  });
+
+  audioEngine.playTone(target.freq, 0.38, target.wave, 0.1);
+}
 function checkBranchCollision() {
   const p = gameState.player;
   const level = LEVELS.find((l) => l.id === gameState.level);
@@ -811,34 +846,83 @@ function checkBranchCollision() {
       if (branch.isCorrect) {
         gameState.attempts += 1;
         gameState.correctAttempts += 1;
-        const note = level.melody[gameState.stepIndex];
-        audioEngine.playTone(note.freq, note.duration, note.wave, 0);
-        gameState.score += 100;
-        gameState.stepIndex += 1;
-        gameState.feedback = {
-          text: gameState.level === 1 ? `♪ Nice! ${note.note} (+100)` : `✓ ${note.note} HARMONY +100`,
-          color: CONFIG.COLORS.ELECTRIC_BLUE,
-          timer: 1.1,
-        };
+        if (gameState.symphonyCore.active) {
+          const core = gameState.symphonyCore;
+          const target = core.rounds[core.round];
+          audioEngine.playTone(target.freq, 0.3, target.wave, 0);
+          gameState.score += 150;
+          core.round += 1;
+          gameState.feedback = {
+            text: `✦ CORE ${core.round}/${core.rounds.length} HARMONIZED +150`,
+            color: CONFIG.COLORS.ELECTRIC_BLUE,
+            timer: 1.2,
+          };
 
-        if (gameState.stepIndex >= level.route.length) {
-          completeLevel(gameState.level);
-          updateHUD();
-          triggerVictory();
-          return;
+          if (core.round >= core.rounds.length) {
+            core.active = false;
+            completeLevel(3);
+            updateHUD();
+            triggerVictory();
+            return;
+          }
+          setupSymphonyCoreBranches();
+        } else {
+          const note = level.melody[gameState.stepIndex];
+          audioEngine.playTone(note.freq, note.duration, note.wave, 0);
+          gameState.score += 100;
+          gameState.stepIndex += 1;
+          gameState.feedback = {
+            text: gameState.level === 1 ? `♪ Nice! ${note.note} (+100)` : `✓ ${note.note} HARMONY +100`,
+            color: CONFIG.COLORS.ELECTRIC_BLUE,
+            timer: 1.1,
+          };
+
+          if (gameState.stepIndex >= level.route.length) {
+            if (gameState.level === 3) {
+              gameState.symphonyCore.active = true;
+              gameState.symphonyCore.round = 0;
+              gameState.symphonyCore.mistakesLeft = 3;
+              setupSymphonyCoreBranches();
+              gameState.feedback = {
+                text: "✦ SYMPHONY CORE UNLOCKED! 3 ROUNDS",
+                color: CONFIG.COLORS.ELECTRIC_BLUE,
+                timer: 1.6,
+              };
+              updateHUD();
+              return;
+            }
+            completeLevel(gameState.level);
+            updateHUD();
+            triggerVictory();
+            return;
+          }
+          setupBranches();
         }
-        setupBranches();
       } else {
         gameState.attempts += 1;
         audioEngine.playTone(110, 0.25, "sawtooth", 0);
-        if (gameState.level > 1) {
-          gameState.score = Math.max(0, gameState.score - 25);
+        if (gameState.symphonyCore.active) {
+          gameState.symphonyCore.mistakesLeft -= 1;
+          gameState.feedback = {
+            text: `✗ CORE MISTAKE (${gameState.symphonyCore.mistakesLeft} LEFT)`,
+            color: CONFIG.COLORS.VIBRANT_PINK,
+            timer: 1.2,
+          };
+          if (gameState.symphonyCore.mistakesLeft <= 0) {
+            gameState.symphonyCore.active = false;
+            setScreen(SCREENS.GAMEOVER);
+            return;
+          }
+        } else {
+          if (gameState.level > 1) {
+            gameState.score = Math.max(0, gameState.score - 25);
+          }
+          gameState.feedback = {
+            text: gameState.level === 1 ? "Almost! Listen again & follow the glow" : "✗ DISSONANCE -25",
+            color: CONFIG.COLORS.VIBRANT_PINK,
+            timer: 1.2,
+          };
         }
-        gameState.feedback = {
-          text: gameState.level === 1 ? "Almost! Listen again & follow the glow" : "✗ DISSONANCE -25",
-          color: CONFIG.COLORS.VIBRANT_PINK,
-          timer: 1.2,
-        };
       }
       updateHUD();
       break;
@@ -1105,6 +1189,19 @@ function renderBranches(ctx) {
     ctx.textAlign = "center";
     ctx.fillText(
       `Tutorial (${gameState.stepIndex + 1}/${level.route.length}): Steer toward the pulsing note`,
+      cx,
+      CONFIG.HEIGHT - 24
+    );
+  }
+
+  // Symphony Core HUD banner
+  if (gameState.symphonyCore.active) {
+    const core = gameState.symphonyCore;
+    ctx.fillStyle = CONFIG.COLORS.ELECTRIC_BLUE;
+    ctx.font = "bold 14px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      `SYMPHONY CORE — ROUND ${core.round + 1}/${core.rounds.length}  |  LIVES: ${"♥".repeat(core.mistakesLeft)}`,
       cx,
       CONFIG.HEIGHT - 24
     );
