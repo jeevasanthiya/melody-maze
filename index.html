@@ -28,13 +28,66 @@
 
       <!-- Menu Screen -->
       <section id="screen-menu" class="overlay-screen" aria-label="Main Menu">
-        <h2>Melody Maze</h2>
-        <p class="subtitle">Navigate the maze, collect musical notes, and stay in rhythm.</p>
-        <div class="controls-hint">
-          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
-          <span><kbd>P</kbd> / <kbd>Esc</kbd> Pause</span>
+        <div class="title-showcase">
+          <span class="floating-symbol sym-1" aria-hidden="true">♪</span>
+          <span class="floating-symbol sym-2" aria-hidden="true">♫</span>
+          <span class="floating-symbol sym-3" aria-hidden="true">♬</span>
+          <span class="brand-pill">RHYTHM PUZZLE UNIVERSE</span>
+          <h2 class="hero-title">MELODY MAZE</h2>
+          <p class="subtitle">Navigate the neon labyrinth, collect harmonic notes, and ride the rhythm.</p>
         </div>
-        <button id="btn-start" class="btn btn-primary" type="button">Start Game</button>
+
+        <nav class="menu-actions" aria-label="Main Menu Navigation">
+          <button id="btn-start" class="btn btn-primary btn-hero" type="button">Start Game</button>
+          <div class="menu-secondary-grid">
+            <button id="btn-howto" class="btn btn-secondary" type="button">How to Play</button>
+            <button id="btn-settings" class="btn btn-secondary" type="button">Settings</button>
+            <button id="btn-credits" class="btn btn-secondary" type="button">Credits</button>
+          </div>
+        </nav>
+      </section>
+
+      <!-- How to Play Screen -->
+      <section id="screen-howto" class="overlay-screen hidden" aria-label="How to Play">
+        <h2>How to Play</h2>
+        <div class="info-card">
+          <p>Guide your harmonic orb through the glowing labyrinth and collect musical notes to build your score.</p>
+          <div class="controls-hint">
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd> Move</span>
+            <span><kbd>P</kbd> / <kbd>Esc</kbd> Pause</span>
+          </div>
+        </div>
+        <button id="btn-back-howto" class="btn btn-secondary" type="button">Back to Menu</button>
+      </section>
+
+      <!-- Settings Screen -->
+      <section id="screen-settings" class="overlay-screen hidden" aria-label="Settings">
+        <h2>Settings</h2>
+        <div class="info-card settings-list">
+          <label class="setting-row">
+            <span>Sound Effects</span>
+            <input id="setting-sfx" type="checkbox" checked />
+          </label>
+          <label class="setting-row">
+            <span>Ambient Particles</span>
+            <input id="setting-particles" type="checkbox" checked />
+          </label>
+          <label class="setting-row">
+            <span>Music Volume</span>
+            <input id="setting-volume" type="range" min="0" max="100" value="80" />
+          </label>
+        </div>
+        <button id="btn-back-settings" class="btn btn-secondary" type="button">Back to Menu</button>
+      </section>
+
+      <!-- Credits Screen -->
+      <section id="screen-credits" class="overlay-screen hidden" aria-label="Credits">
+        <h2>Credits</h2>
+        <div class="info-card">
+          <p><strong>Melody Maze</strong> — Futuristic Rhythm Puzzle</p>
+          <p class="credits-sub">Built with HTML5 Canvas, CSS3 &amp; Modular JavaScript</p>
+        </div>
+        <button id="btn-back-credits" class="btn btn-secondary" type="button">Back to Menu</button>
       </section>
 
       <!-- Pause Screen -->

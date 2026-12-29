@@ -23,6 +23,9 @@ const CONFIG = {
 
 const SCREENS = {
   MENU: "menu",
+  HOWTO: "howto",
+  SETTINGS: "settings",
+  CREDITS: "credits",
   PLAYING: "playing",
   PAUSED: "paused",
   GAMEOVER: "gameover",
@@ -71,6 +74,9 @@ function cacheDOM() {
 
   dom.screens = {
     [SCREENS.MENU]: document.getElementById("screen-menu"),
+    [SCREENS.HOWTO]: document.getElementById("screen-howto"),
+    [SCREENS.SETTINGS]: document.getElementById("screen-settings"),
+    [SCREENS.CREDITS]: document.getElementById("screen-credits"),
     [SCREENS.PLAYING]: null,
     [SCREENS.PAUSED]: document.getElementById("screen-paused"),
     [SCREENS.GAMEOVER]: document.getElementById("screen-gameover"),
@@ -195,6 +201,30 @@ function bindEvents() {
   document.getElementById("btn-start")?.addEventListener("click", () => {
     resetGame();
     setScreen(SCREENS.PLAYING);
+  });
+
+  document.getElementById("btn-howto")?.addEventListener("click", () => {
+    setScreen(SCREENS.HOWTO);
+  });
+
+  document.getElementById("btn-settings")?.addEventListener("click", () => {
+    setScreen(SCREENS.SETTINGS);
+  });
+
+  document.getElementById("btn-credits")?.addEventListener("click", () => {
+    setScreen(SCREENS.CREDITS);
+  });
+
+  document.getElementById("btn-back-howto")?.addEventListener("click", () => {
+    setScreen(SCREENS.MENU);
+  });
+
+  document.getElementById("btn-back-settings")?.addEventListener("click", () => {
+    setScreen(SCREENS.MENU);
+  });
+
+  document.getElementById("btn-back-credits")?.addEventListener("click", () => {
+    setScreen(SCREENS.MENU);
   });
 
   document.getElementById("btn-resume")?.addEventListener("click", () => {
