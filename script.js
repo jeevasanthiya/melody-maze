@@ -39,6 +39,13 @@ const LEVELS = [
     difficulty: "Easy",
     badgeClass: "badge-easy",
     description: "4/4 steady pulse — navigate outer corridors and collect harmonic notes.",
+    route: ["up", "right", "down", "right"],
+    melody: [
+      { note: "C4", freq: 261.63, duration: 0.28, gap: 0.34, wave: "sine" },
+      { note: "E4", freq: 329.63, duration: 0.28, gap: 0.34, wave: "sine" },
+      { note: "G4", freq: 392.0, duration: 0.28, gap: 0.34, wave: "sine" },
+      { note: "C5", freq: 523.25, duration: 0.45, gap: 0.5, wave: "sine" },
+    ],
   },
   {
     id: 2,
@@ -46,6 +53,14 @@ const LEVELS = [
     difficulty: "Medium",
     badgeClass: "badge-medium",
     description: "Syncopated bassline — weave through shifting purple pathways.",
+    route: ["right", "up", "left", "up", "right"],
+    melody: [
+      { note: "A3", freq: 220.0, duration: 0.22, gap: 0.26, wave: "triangle" },
+      { note: "C4", freq: 261.63, duration: 0.36, gap: 0.42, wave: "triangle" },
+      { note: "E4", freq: 329.63, duration: 0.2, gap: 0.24, wave: "triangle" },
+      { note: "G4", freq: 392.0, duration: 0.34, gap: 0.38, wave: "triangle" },
+      { note: "E4", freq: 329.63, duration: 0.42, gap: 0.46, wave: "triangle" },
+    ],
   },
   {
     id: 3,
@@ -53,8 +68,97 @@ const LEVELS = [
     difficulty: "Hard",
     badgeClass: "badge-hard",
     description: "140 BPM polyrhythm — master tight turns and rapid note sequences.",
+    route: ["up", "left", "up", "right", "down", "right"],
+    melody: [
+      { note: "D4", freq: 293.66, duration: 0.16, gap: 0.2, wave: "sawtooth" },
+      { note: "F4", freq: 349.23, duration: 0.16, gap: 0.2, wave: "sawtooth" },
+      { note: "A4", freq: 440.0, duration: 0.22, gap: 0.26, wave: "sawtooth" },
+      { note: "C5", freq: 523.25, duration: 0.16, gap: 0.2, wave: "sawtooth" },
+      { note: "A4", freq: 440.0, duration: 0.16, gap: 0.2, wave: "sawtooth" },
+      { note: "D5", freq: 587.33, duration: 0.38, gap: 0.42, wave: "sawtooth" },
+    ],
   },
 ];
+
+// Web Audio API Synthesizer
+const audioEngine = {
+  ctx: null,
+  isPlaying: false,
+  timeoutIds: [],
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+  },
+
+  getVolume() {
+    const sfxEnabled = document.getElementById("setting-sfx")?.checked ?? true;
+    if (!sfxEnabled) return 0;
+    const slider = document.getElementById("setting-volume");
+    return slider ? Number(slider.value) / 100 : 0.8;
+  },
+
+  playTone(freq, duration, wave = "sine", startOffset = 0) {
+    this.init();
+    if (!this.ctx) return;
+
+    const volume = this.getVolume();
+    if (volume <= 0) return;
+
+    const now = this.ctx.currentTime + startOffset;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.22 * volume, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  },
+
+  stopMelody() {
+    this.timeoutIds.forEach((id) => clearTimeout(id));
+    this.timeoutIds = [];
+    this.isPlaying = false;
+    document.getElementById("btn-replay-melody")?.classList.remove("playing");
+  },
+
+  playMelody(levelId) {
+    const level = LEVELS.find((l) => l.id === levelId);
+    if (!level) return;
+
+    this.stopMelody();
+    this.init();
+    this.isPlaying = true;
+
+    const btn = document.getElementById("btn-replay-melody");
+    btn?.classList.add("playing");
+
+    let offset = 0;
+    level.melody.forEach((step) => {
+      this.playTone(step.freq, step.duration, step.wave, offset);
+      offset += step.gap;
+    });
+
+    const endId = setTimeout(() => {
+      this.isPlaying = false;
+      btn?.classList.remove("playing");
+    }, offset * 1000);
+    this.timeoutIds.push(endId);
+  },
+};
 
 const NOTE_SYMBOLS = ["♪", "♫", "♩", "♬", "✦"];
 
@@ -212,6 +316,7 @@ function startLevel(levelId) {
   gameState.level = levelId;
   updateHUD();
   setScreen(SCREENS.PLAYING);
+  audioEngine.playMelody(levelId);
 }
 
 /**
@@ -351,6 +456,10 @@ function bindEvents() {
 
   document.getElementById("btn-menu-from-gameover")?.addEventListener("click", () => {
     setScreen(SCREENS.MENU);
+  });
+
+  document.getElementById("btn-replay-melody")?.addEventListener("click", () => {
+    audioEngine.playMelody(gameState.level);
   });
 }
 

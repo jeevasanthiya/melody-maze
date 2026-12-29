@@ -97,6 +97,32 @@ body {
   align-items: flex-end;
 }
 
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.btn-replay {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--electric-blue);
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  border-radius: 8px;
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.15);
+}
+
+.btn-replay.playing {
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--neon-purple), var(--vibrant-pink));
+  border-color: transparent;
+  box-shadow: 0 0 18px var(--vibrant-pink-glow);
+}
+
 .hud-label {
   font-size: 0.68rem;
   font-weight: 600;
