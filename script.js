@@ -168,6 +168,9 @@ const gameState = {
   unlockedLevel: 1,
   completedLevels: new Set(),
   score: 0,
+  stepIndex: 0,
+  feedback: null, // { text, color, timer }
+  branches: [],
   time: 0,
   lastTime: 0,
   animationFrameId: null,
@@ -314,6 +317,7 @@ function renderLevelCards() {
 function startLevel(levelId) {
   resetGame();
   gameState.level = levelId;
+  setupBranches();
   updateHUD();
   setScreen(SCREENS.PLAYING);
   audioEngine.playMelody(levelId);
@@ -330,12 +334,45 @@ function completeLevel(levelId) {
   }
 }
 
+const BRANCH_ANCHORS = {
+  up: { x: CONFIG.WIDTH / 2, y: 110, label: "UP" },
+  down: { x: CONFIG.WIDTH / 2, y: CONFIG.HEIGHT - 110, label: "DOWN" },
+  left: { x: 160, y: CONFIG.HEIGHT / 2, label: "LEFT" },
+  right: { x: CONFIG.WIDTH - 160, y: CONFIG.HEIGHT / 2, label: "RIGHT" },
+};
+
+/**
+ * Build branching path portals for the current decision point.
+ */
+function setupBranches() {
+  const level = LEVELS.find((l) => l.id === gameState.level);
+  if (!level) return;
+
+  const targetDir = level.route[gameState.stepIndex];
+  const targetNote = level.melody[gameState.stepIndex];
+  const decoyNotes = ["F#3", "Bb3", "D#4", "G#4"];
+
+  gameState.branches = Object.entries(BRANCH_ANCHORS).map(([dir, pos], idx) => {
+    const isCorrect = dir === targetDir;
+    return {
+      dir,
+      x: pos.x,
+      y: pos.y,
+      radius: 28,
+      isCorrect,
+      noteLabel: isCorrect ? targetNote.note : decoyNotes[idx % decoyNotes.length],
+    };
+  });
+}
+
 /**
  * Reset game state for a fresh run.
  */
 function resetGame() {
   gameState.level = 1;
   gameState.score = 0;
+  gameState.stepIndex = 0;
+  gameState.feedback = null;
   gameState.player.x = CONFIG.WIDTH / 2;
   gameState.player.y = CONFIG.HEIGHT / 2;
   gameState.player.vx = 0;
@@ -544,6 +581,56 @@ function update(dt) {
     p.y = CONFIG.HEIGHT - r;
     p.vy = 0;
   }
+
+  if (gameState.feedback) {
+    gameState.feedback.timer -= dt;
+    if (gameState.feedback.timer <= 0) gameState.feedback = null;
+  }
+
+  checkBranchCollision();
+}
+
+/**
+ * Validate player entry into any branching path portal.
+ */
+function checkBranchCollision() {
+  const p = gameState.player;
+  const level = LEVELS.find((l) => l.id === gameState.level);
+  if (!level) return;
+
+  for (const branch of gameState.branches) {
+    const dist = Math.hypot(p.x - branch.x, p.y - branch.y);
+    if (dist < branch.radius + CONFIG.PLAYER_RADIUS * 0.5) {
+      // Return orb to center for next decision
+      p.x = CONFIG.WIDTH / 2;
+      p.y = CONFIG.HEIGHT / 2;
+      p.vx = 0;
+      p.vy = 0;
+      p.trail = [];
+
+      if (branch.isCorrect) {
+        const note = level.melody[gameState.stepIndex];
+        audioEngine.playTone(note.freq, note.duration, note.wave, 0);
+        gameState.score += 100;
+        gameState.stepIndex += 1;
+        gameState.feedback = { text: `✓ ${note.note} HARMONY +100`, color: CONFIG.COLORS.ELECTRIC_BLUE, timer: 1.1 };
+
+        if (gameState.stepIndex >= level.route.length) {
+          completeLevel(gameState.level);
+          updateHUD();
+          setScreen(SCREENS.GAMEOVER);
+          return;
+        }
+        setupBranches();
+      } else {
+        audioEngine.playTone(110, 0.25, "sawtooth", 0);
+        gameState.score = Math.max(0, gameState.score - 25);
+        gameState.feedback = { text: "✗ DISSONANCE -25", color: CONFIG.COLORS.VIBRANT_PINK, timer: 1.1 };
+      }
+      updateHUD();
+      break;
+    }
+  }
 }
 
 /**
@@ -705,6 +792,59 @@ function renderPlayer(ctx) {
 }
 
 /**
+ * Render branching path corridors and musical portals.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderBranches(ctx) {
+  if (gameState.screen !== SCREENS.PLAYING) return;
+
+  const cx = CONFIG.WIDTH / 2;
+  const cy = CONFIG.HEIGHT / 2;
+
+  ctx.save();
+  for (const b of gameState.branches) {
+    // Glowing corridor line from center to portal
+    ctx.strokeStyle = "rgba(157, 78, 221, 0.45)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+
+    // Portal ring
+    ctx.fillStyle = "rgba(13, 16, 43, 0.9)";
+    ctx.strokeStyle = CONFIG.COLORS.NEON_PURPLE;
+    ctx.shadowColor = CONFIG.COLORS.NEON_PURPLE;
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Note label
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = CONFIG.COLORS.ELECTRIC_BLUE;
+    ctx.font = "bold 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(b.noteLabel, b.x, b.y);
+  }
+
+  // Feedback banner
+  if (gameState.feedback) {
+    ctx.globalAlpha = Math.min(1, gameState.feedback.timer * 1.5);
+    ctx.fillStyle = gameState.feedback.color;
+    ctx.shadowColor = gameState.feedback.color;
+    ctx.shadowBlur = 14;
+    ctx.font = "bold 18px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(gameState.feedback.text, cx, 46);
+  }
+  ctx.restore();
+}
+
+/**
  * Render the complete futuristic musical universe.
  */
 function render() {
@@ -715,6 +855,7 @@ function render() {
   renderPathways(ctx);
   renderSoundWaves(ctx);
   renderParticles(ctx);
+  renderBranches(ctx);
   renderPlayer(ctx);
 }
 
