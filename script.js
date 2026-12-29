@@ -23,6 +23,7 @@ const CONFIG = {
 
 const SCREENS = {
   MENU: "menu",
+  LEVELS: "levels",
   HOWTO: "howto",
   SETTINGS: "settings",
   CREDITS: "credits",
@@ -31,11 +32,37 @@ const SCREENS = {
   GAMEOVER: "gameover",
 };
 
+const LEVELS = [
+  {
+    id: 1,
+    title: "Neon Prelude",
+    difficulty: "Easy",
+    badgeClass: "badge-easy",
+    description: "4/4 steady pulse — navigate outer corridors and collect harmonic notes.",
+  },
+  {
+    id: 2,
+    title: "Synthwave Labyrinth",
+    difficulty: "Medium",
+    badgeClass: "badge-medium",
+    description: "Syncopated bassline — weave through shifting purple pathways.",
+  },
+  {
+    id: 3,
+    title: "Hypernova Finale",
+    difficulty: "Hard",
+    badgeClass: "badge-hard",
+    description: "140 BPM polyrhythm — master tight turns and rapid note sequences.",
+  },
+];
+
 const NOTE_SYMBOLS = ["♪", "♫", "♩", "♬", "✦"];
 
 const gameState = {
   screen: SCREENS.MENU,
   level: 1,
+  unlockedLevel: 1,
+  completedLevels: new Set(),
   score: 0,
   time: 0,
   lastTime: 0,
@@ -74,6 +101,7 @@ function cacheDOM() {
 
   dom.screens = {
     [SCREENS.MENU]: document.getElementById("screen-menu"),
+    [SCREENS.LEVELS]: document.getElementById("screen-levels"),
     [SCREENS.HOWTO]: document.getElementById("screen-howto"),
     [SCREENS.SETTINGS]: document.getElementById("screen-settings"),
     [SCREENS.CREDITS]: document.getElementById("screen-credits"),
@@ -118,8 +146,78 @@ function setScreen(nextScreen) {
     el.classList.toggle("hidden", key !== nextScreen);
   });
 
+  if (nextScreen === SCREENS.LEVELS) {
+    renderLevelCards();
+  }
+
   if (nextScreen === SCREENS.GAMEOVER && dom.finalScore) {
     dom.finalScore.textContent = String(gameState.score).padStart(4, "0");
+  }
+}
+
+/**
+ * Render the 3 interactive level cards in the level selection grid.
+ */
+function renderLevelCards() {
+  const grid = document.getElementById("level-grid");
+  if (!grid) return;
+
+  grid.innerHTML = "";
+
+  LEVELS.forEach((lvl) => {
+    const isCompleted = gameState.completedLevels.has(lvl.id);
+    const isUnlocked = lvl.id <= gameState.unlockedLevel;
+
+    const card = document.createElement("article");
+    card.className = `level-card ${isUnlocked ? "unlocked" : "locked"} ${isCompleted ? "completed" : ""}`;
+
+    const statusText = isCompleted ? "Completed" : isUnlocked ? "Unlocked" : "Locked";
+    const statusClass = isCompleted ? "status-completed" : isUnlocked ? "status-unlocked" : "status-locked";
+
+    card.innerHTML = `
+      <div class="level-card-header">
+        <span class="level-num">Stage 0${lvl.id}</span>
+        <span class="level-badge ${lvl.badgeClass}">${lvl.difficulty}</span>
+      </div>
+      <h3 class="level-title">${lvl.title}</h3>
+      <p class="level-desc">${lvl.description}</p>
+      <div class="level-footer">
+        <span class="level-status ${statusClass}">${statusText}</span>
+        <button class="btn btn-primary btn-play-level" type="button" ${isUnlocked ? "" : "disabled"}>
+          ${isUnlocked ? "Play" : "Locked"}
+        </button>
+      </div>
+    `;
+
+    if (isUnlocked) {
+      card.querySelector(".btn-play-level")?.addEventListener("click", () => {
+        startLevel(lvl.id);
+      });
+    }
+
+    grid.appendChild(card);
+  });
+}
+
+/**
+ * Start a specific level.
+ * @param {number} levelId
+ */
+function startLevel(levelId) {
+  resetGame();
+  gameState.level = levelId;
+  updateHUD();
+  setScreen(SCREENS.PLAYING);
+}
+
+/**
+ * Mark a level as completed and unlock the next stage.
+ * @param {number} levelId
+ */
+function completeLevel(levelId) {
+  gameState.completedLevels.add(levelId);
+  if (levelId >= gameState.unlockedLevel && levelId < LEVELS.length) {
+    gameState.unlockedLevel = levelId + 1;
   }
 }
 
@@ -199,8 +297,11 @@ function bindEvents() {
   window.addEventListener("keyup", (e) => handleKey(e, false));
 
   document.getElementById("btn-start")?.addEventListener("click", () => {
-    resetGame();
-    setScreen(SCREENS.PLAYING);
+    setScreen(SCREENS.LEVELS);
+  });
+
+  document.getElementById("btn-back-levels")?.addEventListener("click", () => {
+    setScreen(SCREENS.MENU);
   });
 
   document.getElementById("btn-howto")?.addEventListener("click", () => {
