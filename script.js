@@ -174,6 +174,10 @@ const gameState = {
   levelStartTime: 0,
   completionTime: 0,
   newlyUnlockedLevel: null,
+  hazardTimer: 2.2,
+  hazardPulse: null, // { x, y, timer }
+  hazards: [],
+  invulnTimer: 0,
   feedback: null, // { text, color, timer }
   victory: null, // { timer, bursts }
   branches: [],
@@ -372,14 +376,17 @@ function completeLevel(levelId) {
 }
 
 const BRANCH_ANCHORS = {
-  up: { x: CONFIG.WIDTH / 2, y: 110, label: "UP" },
-  down: { x: CONFIG.WIDTH / 2, y: CONFIG.HEIGHT - 110, label: "DOWN" },
-  left: { x: 160, y: CONFIG.HEIGHT / 2, label: "LEFT" },
-  right: { x: CONFIG.WIDTH - 160, y: CONFIG.HEIGHT / 2, label: "RIGHT" },
+  up: { x: CONFIG.WIDTH / 2, y: 105, label: "UP" },
+  down: { x: CONFIG.WIDTH / 2, y: CONFIG.HEIGHT - 105, label: "DOWN" },
+  left: { x: 155, y: CONFIG.HEIGHT / 2, label: "LEFT" },
+  right: { x: CONFIG.WIDTH - 155, y: CONFIG.HEIGHT / 2, label: "RIGHT" },
+  upLeft: { x: 205, y: 145, label: "NW" },
+  upRight: { x: CONFIG.WIDTH - 205, y: 145, label: "NE" },
 };
 
 /**
  * Build branching path portals for the current decision point.
+ * Level 1 uses 4 cardinal paths; Level 2+ adds diagonal paths for 6 total.
  */
 function setupBranches() {
   const level = LEVELS.find((l) => l.id === gameState.level);
@@ -387,15 +394,20 @@ function setupBranches() {
 
   const targetDir = level.route[gameState.stepIndex];
   const targetNote = level.melody[gameState.stepIndex];
-  const decoyNotes = ["F#3", "Bb3", "D#4", "G#4"];
+  const decoyNotes = ["F#3", "Bb3", "D#4", "G#4", "B3", "F4"];
+  const activeDirs =
+    gameState.level >= 2
+      ? ["up", "down", "left", "right", "upLeft", "upRight"]
+      : ["up", "down", "left", "right"];
 
-  gameState.branches = Object.entries(BRANCH_ANCHORS).map(([dir, pos], idx) => {
+  gameState.branches = activeDirs.map((dir, idx) => {
+    const pos = BRANCH_ANCHORS[dir];
     const isCorrect = dir === targetDir;
     return {
       dir,
       x: pos.x,
       y: pos.y,
-      radius: 28,
+      radius: 26,
       isCorrect,
       noteLabel: isCorrect ? targetNote.note : decoyNotes[idx % decoyNotes.length],
     };
@@ -414,6 +426,8 @@ function resetGame() {
   gameState.levelStartTime = gameState.time;
   gameState.completionTime = 0;
   gameState.newlyUnlockedLevel = null;
+  gameState.invulnTimer = 0;
+  gameState.hazards = [];
   gameState.feedback = null;
   gameState.victory = null;
   gameState.player.x = CONFIG.WIDTH / 2;
@@ -635,6 +649,28 @@ function update(dt) {
   if (gameState.feedback) {
     gameState.feedback.timer -= dt;
     if (gameState.feedback.timer <= 0) gameState.feedback = null;
+  }
+
+  // Level 2+ competing environmental hazard sounds & visual distractions
+  if (gameState.level >= 2 && !audioEngine.isPlaying && !gameState.victory) {
+    gameState.hazardTimer -= dt;
+    if (gameState.hazardTimer <= 0) {
+      gameState.hazardTimer = gameState.level === 2 ? 2.4 : 1.7;
+      const decoys = gameState.branches.filter((b) => !b.isCorrect);
+      if (decoys.length > 0) {
+        const pick = decoys[Math.floor(Math.random() * decoys.length)];
+        const distractionFreqs = [185.0, 233.08, 311.13, 415.3];
+        const freq = distractionFreqs[Math.floor(Math.random() * distractionFreqs.length)];
+        // Quieter background distraction so target melody remains recognizable
+        audioEngine.playTone(freq, 0.16, "triangle", 0);
+        gameState.hazardPulse = { x: pick.x, y: pick.y, timer: 0.7 };
+      }
+    }
+  }
+
+  if (gameState.hazardPulse) {
+    gameState.hazardPulse.timer -= dt;
+    if (gameState.hazardPulse.timer <= 0) gameState.hazardPulse = null;
   }
 
   if (gameState.victory) {
@@ -943,6 +979,19 @@ function renderBranches(ctx) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(b.noteLabel, b.x, b.y);
+  }
+
+  // Environmental hazard distraction pulse (Level 2+)
+  if (gameState.hazardPulse) {
+    const hp = gameState.hazardPulse;
+    const progress = 1 - hp.timer / 0.7;
+    ctx.strokeStyle = CONFIG.COLORS.VIBRANT_PINK;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = Math.max(0, 1 - progress);
+    ctx.beginPath();
+    ctx.arc(hp.x, hp.y, 26 + progress * 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   // Level 1 tutorial hint
