@@ -357,9 +357,29 @@ function startLevel(levelId) {
   resetGame();
   gameState.level = levelId;
   setupBranches();
+  setupHazards();
   updateHUD();
   setScreen(SCREENS.PLAYING);
   audioEngine.playMelody(levelId);
+}
+
+/**
+ * Initialize rhythmic moving obstacles for Level 2+.
+ */
+function setupHazards() {
+  if (gameState.level < 2) {
+    gameState.hazards = [];
+    return;
+  }
+  const count = gameState.level === 2 ? 2 : 3;
+  gameState.hazards = Array.from({ length: count }, (_, i) => ({
+    angle: (Math.PI * 2 * i) / count,
+    orbitRadius: 105,
+    speed: gameState.level === 2 ? 1.35 : 1.85,
+    radius: 12,
+    x: CONFIG.WIDTH / 2,
+    y: CONFIG.HEIGHT / 2,
+  }));
 }
 
 /**
@@ -671,6 +691,32 @@ function update(dt) {
   if (gameState.hazardPulse) {
     gameState.hazardPulse.timer -= dt;
     if (gameState.hazardPulse.timer <= 0) gameState.hazardPulse = null;
+  }
+
+  if (gameState.invulnTimer > 0) {
+    gameState.invulnTimer -= dt;
+  }
+
+  // Update orbiting rhythm hazards
+  for (const h of gameState.hazards) {
+    h.angle += h.speed * dt;
+    h.x = CONFIG.WIDTH / 2 + Math.cos(h.angle) * h.orbitRadius;
+    h.y = CONFIG.HEIGHT / 2 + Math.sin(h.angle) * h.orbitRadius;
+
+    if (gameState.invulnTimer <= 0) {
+      const dist = Math.hypot(p.x - h.x, p.y - h.y);
+      if (dist < h.radius + CONFIG.PLAYER_RADIUS) {
+        gameState.invulnTimer = 1.0;
+        gameState.score = Math.max(0, gameState.score - 15);
+        audioEngine.playTone(150, 0.2, "sawtooth", 0);
+        gameState.feedback = {
+          text: "⚡ RHYTHM HAZARD -15",
+          color: CONFIG.COLORS.VIBRANT_PINK,
+          timer: 1.0,
+        };
+        updateHUD();
+      }
+    }
   }
 
   if (gameState.victory) {
@@ -992,6 +1038,16 @@ function renderBranches(ctx) {
     ctx.arc(hp.x, hp.y, 26 + progress * 24, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
+  }
+
+  // Orbiting rhythm hazards (Level 2+)
+  for (const h of gameState.hazards) {
+    ctx.fillStyle = CONFIG.COLORS.VIBRANT_PINK;
+    ctx.shadowColor = CONFIG.COLORS.VIBRANT_PINK;
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   // Level 1 tutorial hint
