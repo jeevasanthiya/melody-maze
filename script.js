@@ -76,6 +76,10 @@ const gameState = {
   player: {
     x: CONFIG.WIDTH / 2,
     y: CONFIG.HEIGHT / 2,
+    vx: 0,
+    vy: 0,
+    angle: 0,
+    trail: [],
   },
   particles: [],
 };
@@ -229,6 +233,10 @@ function resetGame() {
   gameState.score = 0;
   gameState.player.x = CONFIG.WIDTH / 2;
   gameState.player.y = CONFIG.HEIGHT / 2;
+  gameState.player.vx = 0;
+  gameState.player.vy = 0;
+  gameState.player.angle = 0;
+  gameState.player.trail = [];
   updateHUD();
 }
 
@@ -389,11 +397,44 @@ function update(dt) {
     dy *= invSqrt2;
   }
 
-  const speed = CONFIG.PLAYER_SPEED * dt;
-  const r = CONFIG.PLAYER_RADIUS;
+  const p = gameState.player;
+  const targetVx = dx * CONFIG.PLAYER_SPEED;
+  const targetVy = dy * CONFIG.PLAYER_SPEED;
+  const smoothing = 1 - Math.exp(-18 * dt);
 
-  gameState.player.x = Math.max(r, Math.min(CONFIG.WIDTH - r, gameState.player.x + dx * speed));
-  gameState.player.y = Math.max(r, Math.min(CONFIG.HEIGHT - r, gameState.player.y + dy * speed));
+  p.vx += (targetVx - p.vx) * smoothing;
+  p.vy += (targetVy - p.vy) * smoothing;
+
+  if (Math.hypot(p.vx, p.vy) > 8) {
+    p.angle = Math.atan2(p.vy, p.vx);
+    p.trail.push({ x: p.x, y: p.y, alpha: 0.55 });
+    if (p.trail.length > 10) p.trail.shift();
+  }
+
+  for (let i = p.trail.length - 1; i >= 0; i--) {
+    p.trail[i].alpha -= dt * 2.4;
+    if (p.trail[i].alpha <= 0) p.trail.splice(i, 1);
+  }
+
+  const r = CONFIG.PLAYER_RADIUS;
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+
+  if (p.x < r) {
+    p.x = r;
+    p.vx = 0;
+  } else if (p.x > CONFIG.WIDTH - r) {
+    p.x = CONFIG.WIDTH - r;
+    p.vx = 0;
+  }
+
+  if (p.y < r) {
+    p.y = r;
+    p.vy = 0;
+  } else if (p.y > CONFIG.HEIGHT - r) {
+    p.y = CONFIG.HEIGHT - r;
+    p.vy = 0;
+  }
 }
 
 /**
@@ -493,14 +534,28 @@ function renderParticles(ctx) {
 }
 
 /**
- * Render the player orb with electric blue core and vibrant pink aura.
+ * Render the player orb with motion trail, directional indicator, and musical core.
  * @param {CanvasRenderingContext2D} ctx
  */
 function renderPlayer(ctx) {
-  const { x, y } = gameState.player;
+  const { x, y, vx, vy, angle, trail } = gameState.player;
+  const speedRatio = Math.min(1, Math.hypot(vx, vy) / CONFIG.PLAYER_SPEED);
   const pulse = 1 + 0.08 * Math.sin(gameState.time * 5);
 
   ctx.save();
+
+  // Motion trail
+  for (let i = 0; i < trail.length; i++) {
+    const t = trail[i];
+    const ratio = (i + 1) / trail.length;
+    ctx.globalAlpha = t.alpha * 0.6;
+    ctx.fillStyle = CONFIG.COLORS.NEON_PURPLE;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, CONFIG.PLAYER_RADIUS * 0.65 * ratio, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
   // Outer pink/purple aura
   ctx.strokeStyle = CONFIG.COLORS.VIBRANT_PINK;
   ctx.lineWidth = 2;
@@ -510,6 +565,17 @@ function renderPlayer(ctx) {
   ctx.arc(x, y, (CONFIG.PLAYER_RADIUS + 5) * pulse, 0, Math.PI * 2);
   ctx.stroke();
 
+  // Directional harmonic arc when moving
+  if (speedRatio > 0.08) {
+    ctx.strokeStyle = CONFIG.COLORS.ELECTRIC_BLUE;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = CONFIG.COLORS.ELECTRIC_BLUE;
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(x, y, CONFIG.PLAYER_RADIUS + 9, angle - 0.6, angle + 0.6);
+    ctx.stroke();
+  }
+
   // Inner electric blue core
   ctx.fillStyle = CONFIG.COLORS.ELECTRIC_BLUE;
   ctx.shadowColor = CONFIG.COLORS.ELECTRIC_BLUE;
@@ -517,6 +583,15 @@ function renderPlayer(ctx) {
   ctx.beginPath();
   ctx.arc(x, y, CONFIG.PLAYER_RADIUS, 0, Math.PI * 2);
   ctx.fill();
+
+  // Musical note emblem inside the orb
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#050612";
+  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("♪", x, y + 1);
+
   ctx.restore();
 }
 
