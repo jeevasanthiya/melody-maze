@@ -169,6 +169,11 @@ const gameState = {
   completedLevels: new Set(),
   score: 0,
   stepIndex: 0,
+  attempts: 0,
+  correctAttempts: 0,
+  levelStartTime: 0,
+  completionTime: 0,
+  newlyUnlockedLevel: null,
   feedback: null, // { text, color, timer }
   victory: null, // { timer, bursts }
   branches: [],
@@ -264,11 +269,34 @@ function setScreen(nextScreen) {
 
   if (nextScreen === SCREENS.GAMEOVER && dom.finalScore) {
     dom.finalScore.textContent = String(gameState.score).padStart(4, "0");
-    const heading = dom.screens[SCREENS.GAMEOVER]?.querySelector("h2");
-    if (heading) {
-      heading.textContent = gameState.completedLevels.has(gameState.level)
-        ? "Stage Complete!"
-        : "Game Over";
+    const accuracy =
+      gameState.attempts > 0
+        ? Math.round((gameState.correctAttempts / gameState.attempts) * 100)
+        : 100;
+    const stars = accuracy >= 90 ? 3 : accuracy >= 65 ? 2 : 1;
+
+    const starsEl = document.getElementById("victory-stars");
+    const accEl = document.getElementById("victory-accuracy");
+    const timeEl = document.getElementById("victory-time");
+    const unlockEl = document.getElementById("unlock-notice");
+    const continueBtn = document.getElementById("btn-continue");
+
+    if (starsEl) starsEl.textContent = "★ ".repeat(stars).trim() + " ☆".repeat(3 - stars);
+    if (accEl) accEl.textContent = `${accuracy}%`;
+    if (timeEl) timeEl.textContent = `${gameState.completionTime.toFixed(1)}s`;
+
+    if (unlockEl) {
+      if (gameState.newlyUnlockedLevel) {
+        const nextLvl = LEVELS.find((l) => l.id === gameState.newlyUnlockedLevel);
+        unlockEl.textContent = `♪ Stage 0${gameState.newlyUnlockedLevel}: ${nextLvl?.title ?? ""} Unlocked!`;
+        unlockEl.classList.remove("hidden");
+      } else {
+        unlockEl.classList.add("hidden");
+      }
+    }
+
+    if (continueBtn) {
+      continueBtn.textContent = gameState.level < LEVELS.length ? "Continue" : "Stages";
     }
   }
 }
@@ -336,8 +364,10 @@ function startLevel(levelId) {
  */
 function completeLevel(levelId) {
   gameState.completedLevels.add(levelId);
+  gameState.completionTime = Math.max(0.1, gameState.time - gameState.levelStartTime);
   if (levelId >= gameState.unlockedLevel && levelId < LEVELS.length) {
     gameState.unlockedLevel = levelId + 1;
+    gameState.newlyUnlockedLevel = levelId + 1;
   }
 }
 
@@ -379,6 +409,11 @@ function resetGame() {
   gameState.level = 1;
   gameState.score = 0;
   gameState.stepIndex = 0;
+  gameState.attempts = 0;
+  gameState.correctAttempts = 0;
+  gameState.levelStartTime = gameState.time;
+  gameState.completionTime = 0;
+  gameState.newlyUnlockedLevel = null;
   gameState.feedback = null;
   gameState.victory = null;
   gameState.player.x = CONFIG.WIDTH / 2;
@@ -490,9 +525,16 @@ function bindEvents() {
     setScreen(SCREENS.PLAYING);
   });
 
+  document.getElementById("btn-continue")?.addEventListener("click", () => {
+    if (gameState.level < LEVELS.length) {
+      startLevel(gameState.level + 1);
+    } else {
+      setScreen(SCREENS.LEVELS);
+    }
+  });
+
   document.getElementById("btn-restart")?.addEventListener("click", () => {
-    resetGame();
-    setScreen(SCREENS.PLAYING);
+    startLevel(gameState.level);
   });
 
   document.getElementById("btn-menu-from-pause")?.addEventListener("click", () => {
@@ -656,6 +698,8 @@ function checkBranchCollision() {
       p.trail = [];
 
       if (branch.isCorrect) {
+        gameState.attempts += 1;
+        gameState.correctAttempts += 1;
         const note = level.melody[gameState.stepIndex];
         audioEngine.playTone(note.freq, note.duration, note.wave, 0);
         gameState.score += 100;
@@ -674,6 +718,7 @@ function checkBranchCollision() {
         }
         setupBranches();
       } else {
+        gameState.attempts += 1;
         audioEngine.playTone(110, 0.25, "sawtooth", 0);
         if (gameState.level > 1) {
           gameState.score = Math.max(0, gameState.score - 25);
