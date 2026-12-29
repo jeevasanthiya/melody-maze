@@ -67,15 +67,17 @@ const LEVELS = [
     title: "Hypernova Finale",
     difficulty: "Hard",
     badgeClass: "badge-hard",
-    description: "140 BPM polyrhythm — master tight turns and rapid note sequences.",
-    route: ["up", "left", "up", "right", "down", "right"],
+    description: "140 BPM 8-note polyrhythm — master 8-way corridors and combined hazards.",
+    route: ["up", "upLeft", "left", "downLeft", "down", "downRight", "right", "upRight"],
     melody: [
       { note: "D4", freq: 293.66, duration: 0.16, gap: 0.2, wave: "sawtooth" },
       { note: "F4", freq: 349.23, duration: 0.16, gap: 0.2, wave: "sawtooth" },
       { note: "A4", freq: 440.0, duration: 0.22, gap: 0.26, wave: "sawtooth" },
       { note: "C5", freq: 523.25, duration: 0.16, gap: 0.2, wave: "sawtooth" },
       { note: "A4", freq: 440.0, duration: 0.16, gap: 0.2, wave: "sawtooth" },
-      { note: "D5", freq: 587.33, duration: 0.38, gap: 0.42, wave: "sawtooth" },
+      { note: "F4", freq: 349.23, duration: 0.16, gap: 0.2, wave: "sawtooth" },
+      { note: "C5", freq: 523.25, duration: 0.2, gap: 0.24, wave: "sawtooth" },
+      { note: "D5", freq: 587.33, duration: 0.42, gap: 0.46, wave: "sawtooth" },
     ],
   },
 ];
@@ -424,11 +426,13 @@ const BRANCH_ANCHORS = {
   right: { x: CONFIG.WIDTH - 155, y: CONFIG.HEIGHT / 2, label: "RIGHT" },
   upLeft: { x: 205, y: 145, label: "NW" },
   upRight: { x: CONFIG.WIDTH - 205, y: 145, label: "NE" },
+  downLeft: { x: 205, y: CONFIG.HEIGHT - 145, label: "SW" },
+  downRight: { x: CONFIG.WIDTH - 205, y: CONFIG.HEIGHT - 145, label: "SE" },
 };
 
 /**
  * Build branching path portals for the current decision point.
- * Level 1 uses 4 cardinal paths; Level 2+ adds diagonal paths for 6 total.
+ * Level 1: 4 cardinal paths | Level 2: 6 paths | Level 3: 8 paths.
  */
 function setupBranches() {
   const level = LEVELS.find((l) => l.id === gameState.level);
@@ -436,11 +440,13 @@ function setupBranches() {
 
   const targetDir = level.route[gameState.stepIndex];
   const targetNote = level.melody[gameState.stepIndex];
-  const decoyNotes = ["F#3", "Bb3", "D#4", "G#4", "B3", "F4"];
+  const decoyNotes = ["F#3", "Bb3", "D#4", "G#4", "B3", "F4", "C#4", "G3"];
   const activeDirs =
-    gameState.level >= 2
-      ? ["up", "down", "left", "right", "upLeft", "upRight"]
-      : ["up", "down", "left", "right"];
+    gameState.level >= 3
+      ? ["up", "down", "left", "right", "upLeft", "upRight", "downLeft", "downRight"]
+      : gameState.level === 2
+        ? ["up", "down", "left", "right", "upLeft", "upRight"]
+        : ["up", "down", "left", "right"];
 
   gameState.branches = activeDirs.map((dir, idx) => {
     const pos = BRANCH_ANCHORS[dir];
@@ -863,6 +869,23 @@ function renderAtmosphere(ctx) {
   pinkGlow.addColorStop(1, "transparent");
   ctx.fillStyle = pinkGlow;
   ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+
+  // Level 3 dramatic Hypernova center aura
+  if (gameState.level === 3) {
+    const nova = ctx.createRadialGradient(
+      CONFIG.WIDTH / 2,
+      CONFIG.HEIGHT / 2,
+      20,
+      CONFIG.WIDTH / 2,
+      CONFIG.HEIGHT / 2,
+      320
+    );
+    nova.addColorStop(0, `rgba(255, 42, 133, ${0.14 + audioEngine.beatPulse * 0.12})`);
+    nova.addColorStop(0.55, "rgba(157, 78, 221, 0.08)");
+    nova.addColorStop(1, "transparent");
+    ctx.fillStyle = nova;
+    ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+  }
 }
 
 /**
