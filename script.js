@@ -84,6 +84,7 @@ const LEVELS = [
 const audioEngine = {
   ctx: null,
   isPlaying: false,
+  beatPulse: 0,
   timeoutIds: [],
 
   init() {
@@ -97,13 +98,15 @@ const audioEngine = {
   },
 
   getVolume() {
+    const muted = document.getElementById("setting-mute")?.checked ?? false;
+    if (muted) return 0;
     const sfxEnabled = document.getElementById("setting-sfx")?.checked ?? true;
     if (!sfxEnabled) return 0;
     const slider = document.getElementById("setting-volume");
     return slider ? Number(slider.value) / 100 : 0.8;
   },
 
-  playTone(freq, duration, wave = "sine", startOffset = 0) {
+  playTone(freq, duration, wave = "sine", startOffset = 0, layered = true) {
     this.init();
     if (!this.ctx) return;
 
@@ -118,7 +121,7 @@ const audioEngine = {
     osc.frequency.setValueAtTime(freq, now);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.22 * volume, now + 0.02);
+    gain.gain.linearRampToValueAtTime(0.2 * volume, now + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     osc.connect(gain);
@@ -126,6 +129,21 @@ const audioEngine = {
 
     osc.start(now);
     osc.stop(now + duration + 0.02);
+
+    // Subtle harmonic overtone layer for richer synth tone
+    if (layered) {
+      const overtone = this.ctx.createOscillator();
+      const overGain = this.ctx.createGain();
+      overtone.type = "sine";
+      overtone.frequency.setValueAtTime(freq * 2, now);
+      overGain.gain.setValueAtTime(0.001, now);
+      overGain.gain.linearRampToValueAtTime(0.06 * volume, now + 0.02);
+      overGain.gain.exponentialRampToValueAtTime(0.001, now + duration * 0.85);
+      overtone.connect(overGain);
+      overGain.connect(this.ctx.destination);
+      overtone.start(now);
+      overtone.stop(now + duration + 0.02);
+    }
   },
 
   stopMelody() {
@@ -149,6 +167,10 @@ const audioEngine = {
     let offset = 0;
     level.melody.forEach((step) => {
       this.playTone(step.freq, step.duration, step.wave, offset);
+      const beatId = setTimeout(() => {
+        this.beatPulse = 1;
+      }, offset * 1000);
+      this.timeoutIds.push(beatId);
       offset += step.gap;
     });
 
@@ -609,6 +631,7 @@ function updateParticles(dt) {
  */
 function update(dt) {
   gameState.time += dt;
+  audioEngine.beatPulse = Math.max(0, audioEngine.beatPulse - dt * 3.2);
   updateParticles(dt);
 
   if (gameState.screen !== SCREENS.PLAYING) return;
@@ -871,10 +894,11 @@ function renderPathways(ctx) {
  * @param {CanvasRenderingContext2D} ctx
  */
 function renderSoundWaves(ctx) {
+  const pulseBoost = 1 + audioEngine.beatPulse * 1.35;
   const waves = [
-    { amp: 22, freq: 0.012, speed: 2.0, color: "rgba(0, 229, 255, 0.22)", yOffset: CONFIG.HEIGHT * 0.5 },
-    { amp: 16, freq: 0.018, speed: -1.6, color: "rgba(157, 78, 221, 0.25)", yOffset: CONFIG.HEIGHT * 0.52 },
-    { amp: 12, freq: 0.024, speed: 2.8, color: "rgba(255, 42, 133, 0.20)", yOffset: CONFIG.HEIGHT * 0.48 },
+    { amp: 22 * pulseBoost, freq: 0.012, speed: 2.0, color: "rgba(0, 229, 255, 0.25)", yOffset: CONFIG.HEIGHT * 0.5 },
+    { amp: 16 * pulseBoost, freq: 0.018, speed: -1.6, color: "rgba(157, 78, 221, 0.28)", yOffset: CONFIG.HEIGHT * 0.52 },
+    { amp: 12 * pulseBoost, freq: 0.024, speed: 2.8, color: "rgba(255, 42, 133, 0.22)", yOffset: CONFIG.HEIGHT * 0.48 },
   ];
 
   ctx.save();
