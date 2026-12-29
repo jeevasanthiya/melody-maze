@@ -170,6 +170,7 @@ const gameState = {
   score: 0,
   stepIndex: 0,
   feedback: null, // { text, color, timer }
+  victory: null, // { timer, bursts }
   branches: [],
   time: 0,
   lastTime: 0,
@@ -263,6 +264,12 @@ function setScreen(nextScreen) {
 
   if (nextScreen === SCREENS.GAMEOVER && dom.finalScore) {
     dom.finalScore.textContent = String(gameState.score).padStart(4, "0");
+    const heading = dom.screens[SCREENS.GAMEOVER]?.querySelector("h2");
+    if (heading) {
+      heading.textContent = gameState.completedLevels.has(gameState.level)
+        ? "Stage Complete!"
+        : "Game Over";
+    }
   }
 }
 
@@ -373,6 +380,7 @@ function resetGame() {
   gameState.score = 0;
   gameState.stepIndex = 0;
   gameState.feedback = null;
+  gameState.victory = null;
   gameState.player.x = CONFIG.WIDTH / 2;
   gameState.player.y = CONFIG.HEIGHT / 2;
   gameState.player.vx = 0;
@@ -587,7 +595,46 @@ function update(dt) {
     if (gameState.feedback.timer <= 0) gameState.feedback = null;
   }
 
+  if (gameState.victory) {
+    gameState.victory.timer -= dt;
+    for (const b of gameState.victory.bursts) {
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+    }
+    if (gameState.victory.timer <= 0) {
+      gameState.victory = null;
+      setScreen(SCREENS.GAMEOVER);
+    }
+    return;
+  }
+
   checkBranchCollision();
+}
+
+/**
+ * Trigger a celebratory victory animation before showing the completion screen.
+ */
+function triggerVictory() {
+  const palette = [
+    CONFIG.COLORS.ELECTRIC_BLUE,
+    CONFIG.COLORS.VIBRANT_PINK,
+    CONFIG.COLORS.NEON_PURPLE,
+  ];
+  const bursts = Array.from({ length: 24 }, (_, i) => {
+    const angle = (Math.PI * 2 * i) / 24;
+    const speed = 90 + Math.random() * 140;
+    return {
+      x: CONFIG.WIDTH / 2,
+      y: CONFIG.HEIGHT / 2,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      symbol: NOTE_SYMBOLS[i % NOTE_SYMBOLS.length],
+      color: palette[i % palette.length],
+    };
+  });
+
+  gameState.victory = { timer: 1.8, bursts };
+  audioEngine.playMelody(gameState.level);
 }
 
 /**
@@ -613,19 +660,29 @@ function checkBranchCollision() {
         audioEngine.playTone(note.freq, note.duration, note.wave, 0);
         gameState.score += 100;
         gameState.stepIndex += 1;
-        gameState.feedback = { text: `✓ ${note.note} HARMONY +100`, color: CONFIG.COLORS.ELECTRIC_BLUE, timer: 1.1 };
+        gameState.feedback = {
+          text: gameState.level === 1 ? `♪ Nice! ${note.note} (+100)` : `✓ ${note.note} HARMONY +100`,
+          color: CONFIG.COLORS.ELECTRIC_BLUE,
+          timer: 1.1,
+        };
 
         if (gameState.stepIndex >= level.route.length) {
           completeLevel(gameState.level);
           updateHUD();
-          setScreen(SCREENS.GAMEOVER);
+          triggerVictory();
           return;
         }
         setupBranches();
       } else {
         audioEngine.playTone(110, 0.25, "sawtooth", 0);
-        gameState.score = Math.max(0, gameState.score - 25);
-        gameState.feedback = { text: "✗ DISSONANCE -25", color: CONFIG.COLORS.VIBRANT_PINK, timer: 1.1 };
+        if (gameState.level > 1) {
+          gameState.score = Math.max(0, gameState.score - 25);
+        }
+        gameState.feedback = {
+          text: gameState.level === 1 ? "Almost! Listen again & follow the glow" : "✗ DISSONANCE -25",
+          color: CONFIG.COLORS.VIBRANT_PINK,
+          timer: 1.2,
+        };
       }
       updateHUD();
       break;
@@ -822,6 +879,18 @@ function renderBranches(ctx) {
     ctx.fill();
     ctx.stroke();
 
+    // Level 1 tutorial visual guidance on the matching portal
+    if (gameState.level === 1 && b.isCorrect) {
+      const guidePulse = 1 + 0.14 * Math.sin(gameState.time * 5);
+      ctx.strokeStyle = CONFIG.COLORS.ELECTRIC_BLUE;
+      ctx.shadowColor = CONFIG.COLORS.ELECTRIC_BLUE;
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, (b.radius + 8) * guidePulse, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Note label
     ctx.shadowBlur = 0;
     ctx.fillStyle = CONFIG.COLORS.ELECTRIC_BLUE;
@@ -829,6 +898,37 @@ function renderBranches(ctx) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(b.noteLabel, b.x, b.y);
+  }
+
+  // Level 1 tutorial hint
+  if (gameState.level === 1 && !gameState.victory) {
+    const level = LEVELS[0];
+    ctx.fillStyle = "rgba(244, 246, 255, 0.78)";
+    ctx.font = "600 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(
+      `Tutorial (${gameState.stepIndex + 1}/${level.route.length}): Steer toward the pulsing note`,
+      cx,
+      CONFIG.HEIGHT - 24
+    );
+  }
+
+  // Victory burst animation
+  if (gameState.victory) {
+    const progress = 1 - gameState.victory.timer / 1.8;
+    ctx.strokeStyle = CONFIG.COLORS.ELECTRIC_BLUE;
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = Math.max(0, 1 - progress);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 40 + progress * 220, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.font = "bold 20px system-ui, sans-serif";
+    for (const p of gameState.victory.bursts) {
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.symbol, p.x, p.y);
+    }
+    ctx.globalAlpha = 1;
   }
 
   // Feedback banner
