@@ -506,6 +506,38 @@ function resetGame() {
 function updateHUD() {
   if (dom.hudLevel) dom.hudLevel.textContent = String(gameState.level).padStart(2, "0");
   if (dom.hudScore) dom.hudScore.textContent = String(gameState.score).padStart(4, "0");
+
+  const level = LEVELS.find((l) => l.id === gameState.level);
+  const progressEl = document.getElementById("hud-progress");
+  const timeEl = document.getElementById("hud-time");
+  const starsEl = document.getElementById("hud-stars");
+  const mistakesEl = document.getElementById("hud-mistakes");
+
+  if (progressEl && level) {
+    progressEl.textContent = gameState.symphonyCore.active
+      ? `Core ${gameState.symphonyCore.round}/${gameState.symphonyCore.rounds.length}`
+      : `${gameState.stepIndex}/${level.route.length}`;
+  }
+
+  if (timeEl) {
+    const elapsed =
+      gameState.screen === SCREENS.PLAYING
+        ? Math.max(0, gameState.time - gameState.levelStartTime)
+        : gameState.completionTime;
+    timeEl.textContent = `${elapsed.toFixed(1)}s`;
+  }
+
+  const mistakes = Math.max(0, gameState.attempts - gameState.correctAttempts);
+  if (mistakesEl) mistakesEl.textContent = String(mistakes);
+
+  if (starsEl) {
+    const acc =
+      gameState.attempts > 0
+        ? Math.round((gameState.correctAttempts / gameState.attempts) * 100)
+        : 100;
+    const stars = acc >= 90 ? 3 : acc >= 65 ? 2 : 1;
+    starsEl.textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+  }
 }
 
 /**
@@ -654,6 +686,7 @@ function update(dt) {
   updateParticles(dt);
 
   if (gameState.screen !== SCREENS.PLAYING) return;
+  updateHUD();
 
   let dx = 0;
   let dy = 0;

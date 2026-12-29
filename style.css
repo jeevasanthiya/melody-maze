@@ -100,7 +100,60 @@ body {
 .hud-actions {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.9rem;
+}
+
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.hud-stars {
+  color: var(--electric-blue);
+  letter-spacing: 0.08em;
+}
+
+.hud-mistakes {
+  color: var(--vibrant-pink);
+  text-shadow: 0 0 10px var(--vibrant-pink-glow);
+}
+
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  margin-right: 4px;
+}
+
+.eq-bars i {
+  display: block;
+  width: 2.5px;
+  height: 4px;
+  background: currentColor;
+  border-radius: 2px;
+}
+
+.btn-replay.playing .eq-bars i {
+  animation: eqBounce 0.55s ease-in-out infinite alternate;
+}
+
+.btn-replay.playing .eq-bars i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.btn-replay.playing .eq-bars i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes eqBounce {
+  0% {
+    height: 3px;
+  }
+  100% {
+    height: 12px;
+  }
 }
 
 .btn-replay {
