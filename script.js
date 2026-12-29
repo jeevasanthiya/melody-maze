@@ -202,6 +202,8 @@ const gameState = {
   hazardPulse: null, // { x, y, timer }
   hazards: [],
   invulnTimer: 0,
+  screenFlash: null, // { color, alpha }
+  transitionAlpha: 0,
   symphonyCore: {
     active: false,
     round: 0,
@@ -390,6 +392,7 @@ function renderLevelCards() {
 function startLevel(levelId) {
   resetGame();
   gameState.level = levelId;
+  gameState.transitionAlpha = 1;
   setupBranches();
   setupHazards();
   updateHUD();
@@ -688,6 +691,11 @@ function updateParticles(dt) {
 function update(dt) {
   gameState.time += dt;
   audioEngine.beatPulse = Math.max(0, audioEngine.beatPulse - dt * 3.2);
+  gameState.transitionAlpha = Math.max(0, gameState.transitionAlpha - dt * 2.2);
+  if (gameState.screenFlash) {
+    gameState.screenFlash.alpha -= dt * 2.5;
+    if (gameState.screenFlash.alpha <= 0) gameState.screenFlash = null;
+  }
   updateParticles(dt);
 
   if (gameState.screen !== SCREENS.PLAYING) return;
@@ -884,6 +892,7 @@ function checkBranchCollision() {
       if (branch.isCorrect) {
         gameState.attempts += 1;
         gameState.correctAttempts += 1;
+        gameState.screenFlash = { color: "rgba(0, 229, 255, 0.18)", alpha: 1 };
         if (gameState.symphonyCore.active) {
           const core = gameState.symphonyCore;
           const target = core.rounds[core.round];
@@ -938,6 +947,7 @@ function checkBranchCollision() {
         }
       } else {
         gameState.attempts += 1;
+        gameState.screenFlash = { color: "rgba(255, 42, 133, 0.18)", alpha: 1 };
         audioEngine.playTone(110, 0.25, "sawtooth", 0);
         if (gameState.symphonyCore.active) {
           gameState.symphonyCore.mistakesLeft -= 1;
@@ -1289,6 +1299,22 @@ function render() {
   renderParticles(ctx);
   renderBranches(ctx);
   renderPlayer(ctx);
+
+  if (gameState.screenFlash) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, gameState.screenFlash.alpha);
+    ctx.fillStyle = gameState.screenFlash.color;
+    ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+    ctx.restore();
+  }
+
+  if (gameState.transitionAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = gameState.transitionAlpha;
+    ctx.fillStyle = CONFIG.COLORS.MIDNIGHT_TOP;
+    ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+    ctx.restore();
+  }
 }
 
 /**
