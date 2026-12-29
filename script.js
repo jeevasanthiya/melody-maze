@@ -1,19 +1,23 @@
 /**
- * Melody Maze - Core HTML5 Canvas Architecture
- * Modular setup: Config, State, Input, Screen Management, Update & Render Loop.
+ * Melody Maze - Futuristic Musical Universe & HTML5 Canvas Architecture
+ * Modular setup: Config, State, Particles, Sound Waves, Input, Screen Management, Loop.
  */
 
 const CONFIG = {
   WIDTH: 800,
   HEIGHT: 600,
   GRID_SIZE: 40,
-  PLAYER_SPEED: 240, // pixels per second
-  PLAYER_RADIUS: 14,
+  PLAYER_SPEED: 250,
+  PLAYER_RADIUS: 13,
+  PARTICLE_COUNT: 28,
   COLORS: {
-    BACKGROUND: "#090b12",
-    GRID: "rgba(255, 255, 255, 0.05)",
-    PLAYER: "#00cec9",
-    PLAYER_GLOW: "rgba(0, 206, 201, 0.35)",
+    MIDNIGHT_TOP: "#050612",
+    MIDNIGHT_BOTTOM: "#0d102b",
+    PATHWAY: "rgba(157, 78, 221, 0.22)",
+    PATHWAY_GLOW: "rgba(157, 78, 221, 0.55)",
+    ELECTRIC_BLUE: "#00e5ff",
+    VIBRANT_PINK: "#ff2a85",
+    NEON_PURPLE: "#9d4edd",
   },
 };
 
@@ -24,10 +28,13 @@ const SCREENS = {
   GAMEOVER: "gameover",
 };
 
+const NOTE_SYMBOLS = ["♪", "♫", "♩", "♬", "✦"];
+
 const gameState = {
   screen: SCREENS.MENU,
   level: 1,
   score: 0,
+  time: 0,
   lastTime: 0,
   animationFrameId: null,
   keys: {
@@ -40,9 +47,9 @@ const gameState = {
     x: CONFIG.WIDTH / 2,
     y: CONFIG.HEIGHT / 2,
   },
+  particles: [],
 };
 
-// DOM References
 const dom = {
   canvas: null,
   ctx: null,
@@ -71,6 +78,29 @@ function cacheDOM() {
 }
 
 /**
+ * Create floating musical particles for the universe backdrop.
+ */
+function initParticles() {
+  const palette = [
+    CONFIG.COLORS.ELECTRIC_BLUE,
+    CONFIG.COLORS.VIBRANT_PINK,
+    CONFIG.COLORS.NEON_PURPLE,
+  ];
+
+  gameState.particles = Array.from({ length: CONFIG.PARTICLE_COUNT }, () => ({
+    x: Math.random() * CONFIG.WIDTH,
+    y: Math.random() * CONFIG.HEIGHT,
+    vx: (Math.random() - 0.5) * 18,
+    vy: -12 - Math.random() * 22,
+    size: 10 + Math.random() * 10,
+    alpha: 0.25 + Math.random() * 0.55,
+    phase: Math.random() * Math.PI * 2,
+    symbol: NOTE_SYMBOLS[Math.floor(Math.random() * NOTE_SYMBOLS.length)],
+    color: palette[Math.floor(Math.random() * palette.length)],
+  }));
+}
+
+/**
  * Transition between game screens and update UI overlays.
  * @param {string} nextScreen
  */
@@ -83,7 +113,7 @@ function setScreen(nextScreen) {
   });
 
   if (nextScreen === SCREENS.GAMEOVER && dom.finalScore) {
-    dom.finalScore.textContent = String(gameState.score);
+    dom.finalScore.textContent = String(gameState.score).padStart(4, "0");
   }
 }
 
@@ -102,8 +132,8 @@ function resetGame() {
  * Sync HUD elements with current gameState.
  */
 function updateHUD() {
-  if (dom.hudLevel) dom.hudLevel.textContent = String(gameState.level);
-  if (dom.hudScore) dom.hudScore.textContent = String(gameState.score);
+  if (dom.hudLevel) dom.hudLevel.textContent = String(gameState.level).padStart(2, "0");
+  if (dom.hudScore) dom.hudScore.textContent = String(gameState.score).padStart(4, "0");
 }
 
 /**
@@ -186,10 +216,32 @@ function bindEvents() {
 }
 
 /**
+ * Update floating musical particles.
+ * @param {number} dt
+ */
+function updateParticles(dt) {
+  for (const p of gameState.particles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.phase += dt * 2.2;
+
+    if (p.y < -20) {
+      p.y = CONFIG.HEIGHT + 20;
+      p.x = Math.random() * CONFIG.WIDTH;
+    }
+    if (p.x < -20) p.x = CONFIG.WIDTH + 20;
+    if (p.x > CONFIG.WIDTH + 20) p.x = -20;
+  }
+}
+
+/**
  * Update game logic for the current frame.
  * @param {number} dt - Delta time in seconds.
  */
 function update(dt) {
+  gameState.time += dt;
+  updateParticles(dt);
+
   if (gameState.screen !== SCREENS.PLAYING) return;
 
   let dx = 0;
@@ -200,7 +252,6 @@ function update(dt) {
   if (gameState.keys.left) dx -= 1;
   if (gameState.keys.right) dx += 1;
 
-  // Normalize diagonal movement
   if (dx !== 0 && dy !== 0) {
     const invSqrt2 = 1 / Math.SQRT2;
     dx *= invSqrt2;
@@ -215,19 +266,41 @@ function update(dt) {
 }
 
 /**
- * Render background grid and game entities onto the canvas.
+ * Render deep midnight gradient and atmospheric lighting.
+ * @param {CanvasRenderingContext2D} ctx
  */
-function render() {
-  const { ctx } = dom;
-  if (!ctx) return;
-
-  // Clear canvas
-  ctx.fillStyle = CONFIG.COLORS.BACKGROUND;
+function renderAtmosphere(ctx) {
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, CONFIG.HEIGHT);
+  bgGrad.addColorStop(0, CONFIG.COLORS.MIDNIGHT_TOP);
+  bgGrad.addColorStop(1, CONFIG.COLORS.MIDNIGHT_BOTTOM);
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
 
-  // Draw subtle background grid
-  ctx.strokeStyle = CONFIG.COLORS.GRID;
+  // Subtle ambient neon glows
+  const purpleGlow = ctx.createRadialGradient(160, 140, 10, 160, 140, 280);
+  purpleGlow.addColorStop(0, "rgba(157, 78, 221, 0.16)");
+  purpleGlow.addColorStop(1, "transparent");
+  ctx.fillStyle = purpleGlow;
+  ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+
+  const pinkGlow = ctx.createRadialGradient(640, 460, 10, 640, 460, 260);
+  pinkGlow.addColorStop(0, "rgba(255, 42, 133, 0.12)");
+  pinkGlow.addColorStop(1, "transparent");
+  ctx.fillStyle = pinkGlow;
+  ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+}
+
+/**
+ * Render glowing purple maze pathways.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderPathways(ctx) {
+  ctx.save();
+  ctx.strokeStyle = CONFIG.COLORS.PATHWAY;
+  ctx.shadowColor = CONFIG.COLORS.PATHWAY_GLOW;
+  ctx.shadowBlur = 8;
   ctx.lineWidth = 1;
+
   ctx.beginPath();
   for (let x = 0; x <= CONFIG.WIDTH; x += CONFIG.GRID_SIZE) {
     ctx.moveTo(x, 0);
@@ -238,17 +311,96 @@ function render() {
     ctx.lineTo(CONFIG.WIDTH, y);
   }
   ctx.stroke();
+  ctx.restore();
+}
 
-  // Draw player
-  const { x, y } = gameState.player;
+/**
+ * Render animated harmonic sound waves across the stage.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderSoundWaves(ctx) {
+  const waves = [
+    { amp: 22, freq: 0.012, speed: 2.0, color: "rgba(0, 229, 255, 0.22)", yOffset: CONFIG.HEIGHT * 0.5 },
+    { amp: 16, freq: 0.018, speed: -1.6, color: "rgba(157, 78, 221, 0.25)", yOffset: CONFIG.HEIGHT * 0.52 },
+    { amp: 12, freq: 0.024, speed: 2.8, color: "rgba(255, 42, 133, 0.20)", yOffset: CONFIG.HEIGHT * 0.48 },
+  ];
+
   ctx.save();
-  ctx.shadowColor = CONFIG.COLORS.PLAYER_GLOW;
-  ctx.shadowBlur = 16;
-  ctx.fillStyle = CONFIG.COLORS.PLAYER;
+  for (const w of waves) {
+    ctx.beginPath();
+    ctx.strokeStyle = w.color;
+    ctx.lineWidth = 2;
+    for (let x = 0; x <= CONFIG.WIDTH; x += 8) {
+      const y = w.yOffset + Math.sin(x * w.freq + gameState.time * w.speed) * w.amp;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Render floating musical particles.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderParticles(ctx) {
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  for (const p of gameState.particles) {
+    const pulse = 0.7 + 0.3 * Math.sin(p.phase);
+    ctx.globalAlpha = p.alpha * pulse;
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 10;
+    ctx.font = `${Math.round(p.size)}px system-ui, sans-serif`;
+    ctx.fillText(p.symbol, p.x, p.y);
+  }
+  ctx.restore();
+}
+
+/**
+ * Render the player orb with electric blue core and vibrant pink aura.
+ * @param {CanvasRenderingContext2D} ctx
+ */
+function renderPlayer(ctx) {
+  const { x, y } = gameState.player;
+  const pulse = 1 + 0.08 * Math.sin(gameState.time * 5);
+
+  ctx.save();
+  // Outer pink/purple aura
+  ctx.strokeStyle = CONFIG.COLORS.VIBRANT_PINK;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = CONFIG.COLORS.VIBRANT_PINK;
+  ctx.shadowBlur = 18;
+  ctx.beginPath();
+  ctx.arc(x, y, (CONFIG.PLAYER_RADIUS + 5) * pulse, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner electric blue core
+  ctx.fillStyle = CONFIG.COLORS.ELECTRIC_BLUE;
+  ctx.shadowColor = CONFIG.COLORS.ELECTRIC_BLUE;
+  ctx.shadowBlur = 20;
   ctx.beginPath();
   ctx.arc(x, y, CONFIG.PLAYER_RADIUS, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+/**
+ * Render the complete futuristic musical universe.
+ */
+function render() {
+  const { ctx } = dom;
+  if (!ctx) return;
+
+  renderAtmosphere(ctx);
+  renderPathways(ctx);
+  renderSoundWaves(ctx);
+  renderParticles(ctx);
+  renderPlayer(ctx);
 }
 
 /**
@@ -273,6 +425,7 @@ function gameLoop(timestamp) {
  */
 function init() {
   cacheDOM();
+  initParticles();
   bindEvents();
   updateHUD();
   setScreen(SCREENS.MENU);
