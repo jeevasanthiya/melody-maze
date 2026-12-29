@@ -447,11 +447,12 @@ body {
 }
 
 .level-card.unlocked:hover {
-  transform: translateY(-4px);
+  transform: translateY(-5px) scale(1.01);
   border-color: var(--electric-blue);
   box-shadow:
-    0 12px 28px rgba(0, 0, 0, 0.5),
-    0 0 20px var(--electric-blue-glow);
+    0 14px 32px rgba(0, 0, 0, 0.55),
+    0 0 24px var(--electric-blue-glow),
+    inset 0 0 12px rgba(0, 229, 255, 0.08);
 }
 
 .level-card.completed {

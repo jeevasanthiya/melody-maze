@@ -357,12 +357,13 @@ function renderLevelCards() {
     const card = document.createElement("article");
     card.className = `level-card ${isUnlocked ? "unlocked" : "locked"} ${isCompleted ? "completed" : ""}`;
 
-    const statusText = isCompleted ? "Completed" : isUnlocked ? "Unlocked" : "Locked";
+    const statusText = isCompleted ? "✓ Completed" : isUnlocked ? "▶ Unlocked" : "🔒 Locked";
     const statusClass = isCompleted ? "status-completed" : isUnlocked ? "status-unlocked" : "status-locked";
+    const stageIcon = lvl.id === 1 ? "♪" : lvl.id === 2 ? "♫" : "✦";
 
     card.innerHTML = `
       <div class="level-card-header">
-        <span class="level-num">Stage 0${lvl.id}</span>
+        <span class="level-num">${stageIcon} Stage 0${lvl.id}</span>
         <span class="level-badge ${lvl.badgeClass}">${lvl.difficulty}</span>
       </div>
       <h3 class="level-title">${lvl.title}</h3>
