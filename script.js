@@ -583,6 +583,7 @@ function handleKey(event, isPressed) {
  */
 function togglePause() {
   if (gameState.screen === SCREENS.PLAYING) {
+    audioEngine.stopMelody();
     setScreen(SCREENS.PAUSED);
   } else if (gameState.screen === SCREENS.PAUSED) {
     setScreen(SCREENS.PLAYING);
@@ -630,6 +631,10 @@ function bindEvents() {
 
   document.getElementById("btn-resume")?.addEventListener("click", () => {
     setScreen(SCREENS.PLAYING);
+  });
+
+  document.getElementById("btn-restart-from-pause")?.addEventListener("click", () => {
+    startLevel(gameState.level);
   });
 
   document.getElementById("btn-continue")?.addEventListener("click", () => {
